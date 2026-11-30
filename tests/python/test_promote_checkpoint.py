@@ -514,3 +514,22 @@ class BenchmarkVerifiedPromotionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BenchmarkTimestampIntegrityTests(unittest.TestCase):
+    def test_timestamp_requires_explicit_utc_offset(self):
+        parsed = promoter._parse_timestamp("2026-11-30T10:00:00Z", "started_at")
+        self.assertIsNotNone(parsed.utcoffset())
+
+    def test_timestamp_rejects_timezone_naive_values(self):
+        with self.assertRaisesRegex(promoter.PromotionError, "explicit UTC offset"):
+            promoter._parse_timestamp("2026-11-30T10:00:00", "started_at")
+
+    def test_timestamp_rejects_invalid_values(self):
+        with self.assertRaisesRegex(promoter.PromotionError, "invalid started_at"):
+            promoter._parse_timestamp("not-a-timestamp", "started_at")
+
+    def test_completion_must_not_precede_start(self):
+        started = promoter._parse_timestamp("2026-11-30T10:01:00Z", "started_at")
+        completed = promoter._parse_timestamp("2026-11-30T10:00:00Z", "completed_at")
+        self.assertLess(completed, started)
