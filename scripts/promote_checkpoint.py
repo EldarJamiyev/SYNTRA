@@ -205,6 +205,13 @@ def _parse_timestamp(value: Any, label: str) -> datetime:
     return parsed
 
 
+def _validate_report_timestamps(started_value: Any, completed_value: Any) -> None:
+    started_at = _parse_timestamp(started_value, "started_at")
+    completed_at = _parse_timestamp(completed_value, "completed_at")
+    if completed_at < started_at:
+        raise PromotionError("Benchmark report completed_at must not precede started_at.")
+
+
 def verify_benchmark_candidate(report_path: str | Path) -> dict[str, Any]:
     """Verify a completed raw benchmark and its immutable snapshot manifest."""
     report_file = _safe_repo_path(report_path, must_exist=True)
@@ -215,10 +222,7 @@ def verify_benchmark_candidate(report_path: str | Path) -> dict[str, Any]:
         raise PromotionError("Only schema-v1 raw-native-model benchmark reports can authorize promotion.")
     if not isinstance(report.get("run_id"), str) or not report["run_id"].strip():
         raise PromotionError("Benchmark report is missing its run ID.")
-    started_at = _parse_timestamp(report.get("started_at"), "started_at")
-    completed_at = _parse_timestamp(report.get("completed_at"), "completed_at")
-    if completed_at < started_at:
-        raise PromotionError("Benchmark report completed_at must not precede started_at.")
+    _validate_report_timestamps(report.get("started_at"), report.get("completed_at"))
 
     model = report.get("model")
     summary = report.get("summary")
