@@ -530,6 +530,14 @@ class BenchmarkTimestampIntegrityTests(unittest.TestCase):
             promoter._parse_timestamp("not-a-timestamp", "started_at")
 
     def test_completion_must_not_precede_start(self):
-        started = promoter._parse_timestamp("2026-11-30T10:01:00Z", "started_at")
-        completed = promoter._parse_timestamp("2026-11-30T10:00:00Z", "completed_at")
-        self.assertLess(completed, started)
+        with self.assertRaisesRegex(promoter.PromotionError, "must not precede"):
+            promoter._validate_report_timestamps(
+                "2026-11-30T10:01:00Z",
+                "2026-11-30T10:00:00Z",
+            )
+
+    def test_equal_start_and_completion_is_valid(self):
+        promoter._validate_report_timestamps(
+            "2026-11-30T10:00:00Z",
+            "2026-11-30T10:00:00+00:00",
+        )
