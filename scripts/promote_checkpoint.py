@@ -192,13 +192,24 @@ def _atomic_copy_verified(source: Path, destination: Path, expected_sha256: str)
             temporary.unlink()
 
 
-def _parse_timestamp(value: Any, label: str) -> None:
+def _parse_timestamp(value: Any, label: str) -> datetime:
+    """Parse an ISO-8601 timestamp and require an explicit UTC offset."""
     if not isinstance(value, str) or not value.strip():
         raise PromotionError("Benchmark report is missing " + label + ".")
     try:
-        datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         raise PromotionError("Benchmark report contains an invalid " + label + ".") from None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise PromotionError("Benchmark report " + label + " must include an explicit UTC offset.")
+    return parsed
+
+
+def _validate_report_timestamps(started_value: Any, completed_value: Any) -> None:
+    started_at = _parse_timestamp(started_value, "started_at")
+    completed_at = _parse_timestamp(completed_value, "completed_at")
+    if completed_at < started_at:
+        raise PromotionError("Benchmark report completed_at must not precede started_at.")
 
 
 def verify_benchmark_candidate(report_path: str | Path) -> dict[str, Any]:
@@ -211,8 +222,7 @@ def verify_benchmark_candidate(report_path: str | Path) -> dict[str, Any]:
         raise PromotionError("Only schema-v1 raw-native-model benchmark reports can authorize promotion.")
     if not isinstance(report.get("run_id"), str) or not report["run_id"].strip():
         raise PromotionError("Benchmark report is missing its run ID.")
-    _parse_timestamp(report.get("started_at"), "started_at")
-    _parse_timestamp(report.get("completed_at"), "completed_at")
+    _validate_report_timestamps(report.get("started_at"), report.get("completed_at"))
 
     model = report.get("model")
     summary = report.get("summary")
