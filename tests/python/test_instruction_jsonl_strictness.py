@@ -105,6 +105,31 @@ class InstructionJsonlStrictnessTests(unittest.TestCase):
             self.assertTrue(all(example["split_group_id"] for example in examples))
             self.assertTrue(all(example["source_path_group_id"] for example in examples))
 
+    def test_escaped_lone_surrogates_are_rejected_in_all_json_string_positions(self):
+        records = (
+            '{"prompt":"\\ud800","completion":"answer"}',
+            '{"prompt":"task","completion":"\\udfff"}',
+            '{"prompt":"task","completion":"answer","metadata":{"\\ud800":"value"}}',
+            '{"prompt":"task","completion":"answer","metadata":{"value":"\\udfff"}}',
+        )
+        with tempfile.TemporaryDirectory(prefix="syntra-jsonl-surrogate-") as temp:
+            root = Path(temp)
+            for line in records:
+                with self.subTest(line=line), self.assertRaisesRegex(
+                    ValueError,
+                    r"Invalid JSON on line 1: JSON string contains an unpaired Unicode surrogate",
+                ):
+                    self._load(root, line)
+
+    def test_valid_non_bmp_unicode_remains_supported(self):
+        with tempfile.TemporaryDirectory(prefix="syntra-jsonl-non-bmp-") as temp:
+            root = Path(temp)
+            examples = self._load(
+                root,
+                json.dumps({"prompt": "Describe 🛰️", "completion": "Use Unicode safely."}),
+            )
+            self.assertTrue(examples)
+
     def test_dataset_audit_reports_strict_json_errors_as_invalid_input(self):
         with tempfile.TemporaryDirectory(prefix="syntra-jsonl-audit-strict-") as temp:
             root = Path(temp)
