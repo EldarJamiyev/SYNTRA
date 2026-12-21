@@ -1,11 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-const RECENT_BASE_TIME = Date.now();
-
-function recentTimestamp(minutesFromBase = 0) {
-  return new Date(RECENT_BASE_TIME + minutesFromBase * 60_000).toISOString();
-}
-
 import {
   CHAT_SESSIONS_KEY,
   MAX_CHAT_SESSIONS,
@@ -19,6 +13,13 @@ import {
   serializeSessionState,
   titleFromMessages
 } from "../src/chat-sessions.js";
+
+const RECENT_BASE_TIME = Date.now();
+
+function recentTimestamp(minutesFromBase = 0) {
+  return new Date(RECENT_BASE_TIME + minutesFromBase * 60_000).toISOString();
+}
+
 
 function memoryStorage(seed = {}) {
   const values = new Map(Object.entries(seed));
