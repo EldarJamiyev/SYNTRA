@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+const RECENT_BASE_TIME = Date.now();
+
+function recentTimestamp(minutesFromBase = 0) {
+  return new Date(RECENT_BASE_TIME + minutesFromBase * 60_000).toISOString();
+}
+
 import {
   CHAT_SESSIONS_KEY,
   MAX_CHAT_SESSIONS,
@@ -28,10 +34,10 @@ test("sessions persist independently and restore the selected conversation", () 
   const first = createChatSession([
     { role: "user", content: "Inspect the API" },
     { role: "assistant", content: "I found the route." }
-  ], { id: "first-session", now: "2026-10-30T10:00:00.000Z" });
+  ], { id: "first-session", now: recentTimestamp(-1) });
   const second = createChatSession([
     { role: "user", content: "Explain the runtime" }
-  ], { id: "second-session", now: "2026-10-30T11:00:00.000Z" });
+  ], { id: "second-session", now: recentTimestamp(0) });
   const state = {
     version: 1,
     activeSessionId: first.id,
@@ -81,8 +87,8 @@ test("session collections and total stored text remain bounded", () => {
   const sessions = Array.from({ length: MAX_CHAT_SESSIONS + 10 }, (_, index) => ({
     id: "session-" + index,
     title: "Session " + index,
-    createdAt: "2026-10-30T10:00:00.000Z",
-    updatedAt: new Date(Date.UTC(2026, 9, 30, 10, index)).toISOString(),
+    createdAt: recentTimestamp(0),
+    updatedAt: recentTimestamp(index),
     messages: [{ role: "user", content: "x".repeat(5_000) }]
   }));
   const state = normalizeSessionState({ version: 1, activeSessionId: "session-0", sessions });
