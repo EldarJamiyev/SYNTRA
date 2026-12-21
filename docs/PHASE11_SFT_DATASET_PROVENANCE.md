@@ -37,3 +37,9 @@ Instruction JSONL records are now parsed using strict JSON semantics rather than
 The record and file-size limits, required string `prompt`/`completion` fields, optional `split_group`/`source_path` metadata, exact-byte SHA-256 provenance, safe-open checks, and checkpoint-tokenizer context checks remain unchanged. This is input validation only; it does not rewrite datasets, discard records, alter split membership, or change the training objective.
 
 Regression tests cover duplicate required keys, duplicate keys inside nested metadata, non-standard constants, floating-point overflow, input nested beyond 128 levels, accepted valid metadata, and the read-only audit's invalid-input result.
+
+## Unicode scalar validation
+
+JSON permits escaped UTF-16 code units, and Python's JSON decoder can materialize an unpaired surrogate even when the source JSONL bytes are valid UTF-8. Such a value cannot be encoded as UTF-8 for prompt hashing or tokenization. The loader now traverses every decoded string value and object key and rejects unpaired surrogate code points with a line-scoped validation error before any training identity or token sequence is derived. Valid non-BMP Unicode characters remain accepted. This prevents an invalid record from escaping the dataset audit as an unhandled encoding failure.
+
+Regression coverage includes lone surrogates in prompts, completions, nested metadata values and metadata keys, plus valid non-BMP text.
