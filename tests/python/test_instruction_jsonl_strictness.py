@@ -121,6 +121,19 @@ class InstructionJsonlStrictnessTests(unittest.TestCase):
                 ):
                     self._load(root, line)
 
+    def test_surrogates_inside_nested_arrays_are_rejected(self):
+        with tempfile.TemporaryDirectory(prefix="syntra-jsonl-surrogate-array-") as temp:
+            root = Path(temp)
+            line = (
+                '{"prompt":"task","completion":"answer",'
+                '"metadata":{"items":[{"labels":["safe","\\ud800"]}]}}'
+            )
+            with self.assertRaisesRegex(
+                ValueError,
+                r"Invalid JSON on line 1: JSON string contains an unpaired Unicode surrogate",
+            ):
+                self._load(root, line)
+
     def test_valid_non_bmp_unicode_remains_supported(self):
         with tempfile.TemporaryDirectory(prefix="syntra-jsonl-non-bmp-") as temp:
             root = Path(temp)
