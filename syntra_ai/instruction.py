@@ -128,6 +128,20 @@ def _load_instruction_json_record(line: str) -> Any:
         parse_constant=_reject_instruction_json_constant,
     )
 
+def _validate_instruction_unicode(value: Any) -> None:
+    """Reject escaped lone UTF-16 surrogates before text enters hashing/tokenization."""
+    pending = [value]
+    while pending:
+        current = pending.pop()
+        if isinstance(current, str):
+            if any(0xD800 <= ord(character) <= 0xDFFF for character in current):
+                raise ValueError("JSON string contains an unpaired Unicode surrogate")
+        elif isinstance(current, dict):
+            pending.extend(current.keys())
+            pending.extend(current.values())
+        elif isinstance(current, list):
+            pending.extend(current)
+
 
 def _finetuning_scheduler_settings(
     steps: int,
@@ -357,6 +371,7 @@ def load_instruction_examples(
             raise ValueError(f"Instruction record on line {line_number} exceeds the 1 MiB record limit.")
         try:
             item = _load_instruction_json_record(line)
+            _validate_instruction_unicode(item)
         except (json.JSONDecodeError, ValueError, RecursionError, OverflowError) as exc:
             detail = exc.msg if isinstance(exc, json.JSONDecodeError) else str(exc)
             raise ValueError(f"Invalid JSON on line {line_number}: {detail}") from None
